@@ -24,7 +24,7 @@ def insert(c, kind, s, t, u, cast, seed=0):
     a, b = BG[seed % len(BG)]
     if kind == 'card': c.drawPaint(fill('#120c2b')); g = min(1, t * 4); L = wrap(s.upper(), 20); [text(c, q, 960, 540 + (i - (len(L) - 1) / 2) * 150 + 45, 124, '#ffffff', maxw=1640) for i, q in enumerate(L)]; c.drawRect(skia.Rect.MakeLTRB(960 - 330 * g, 640 + 75 * (len(L) - 1), 960 + 330 * g, 650 + 75 * (len(L) - 1)), fill('#ffcf4a')); return
     rays(c, t, a, b); k = min(1, t / .26); k = 1 + 2.1 * (k - 1) ** 3 + 1.1 * (k - 1) ** 2; z = k * (1 + .06 * u)
-    c.save(); c.translate(960, 548); c.scale(z, z); c.rotate(2.2 * math.sin(t * 1.6)); c.drawPath(oval(24, 40, 400, 330), fill('#1c1140', 60, blur=40))
+    c.save(); c.translate(960, 548); c.scale(z, z); c.rotate(2.2 * math.sin(t * 1.6)); c.drawPath(oval(24, 40, 400, 330), fill('#1c1140', 60, blur=40)) if kind in ('phone', 'letter', 'bill', 'photo', 'book', 'calendar', 'door', 'clock', 'tv', 'computer') else None
     P = lambda *q: poly(*q)
     if kind == 'phone':
         cel(c, rrect(-215, -430, 430, 860, 54), '#2d2b45', 9); c.drawPath(rrect(-188, -396, 376, 792, 30), fill('#fff', shader=vgrad(-396, 396, '#eaf6ff', '#cfe3ff'))); text(c, '9:41', 0, -345, 34, '#3a3560')
@@ -49,7 +49,7 @@ def insert(c, kind, s, t, u, cast, seed=0):
         c.drawCircle(0, 0, 22, fill('#c9423a')); text(c, s, 0, 180, 80, '#c9423a')
     elif kind == 'number':
         m = ''.join(ch for ch in s if ch.isdigit()); g = 1 - (1 - min(1, t / .8)) ** 3
-        q = s if not m or ',' not in s and len(m) != len(s.strip()) else s.replace(''.join(ch for ch in s if ch.isdigit() or ch == ','), f'{int(int(m) * g):,}'); text(c, q, 0, 80, 330, '#ffffff', INK, 54, maxw=1500); text(c, q, 0, 80, 330, '#ffe08a', maxw=1500)
+        q = s if not m or ',' not in s and len(m) != len(s.strip()) else s.replace(''.join(ch for ch in s if ch.isdigit() or ch == ','), f'{int(int(m) * g):,}'); text(c, q, 0, 170, 500, '#ffffff', INK, 64, maxw=1500); text(c, q, 0, 170, 500, '#ffe08a', maxw=1500)
     elif kind == 'book': cel(c, rrect(-310, -400, 640, 800, 18), '#8b3a4f', 10); c.drawPath(rrect(-270, -360, 570, 720, 8), line('#ffcf4a', 8)); lines_in(c, s, 10, -40, 500, 92, '#ffe9b0', 11)
     elif kind == 'calendar': cel(c, rrect(-360, -360, 720, 760, 24), '#ffffff', 10, (0, 0)); cel(c, rrect(-360, -360, 720, 190, 24), '#e5344e', 10, (0, 0)); [cel(c, rrect(x, -420, 30, 110, 14), '#c7ccd9', 7) for x in (-200, 170)]; lines_in(c, s, 0, 110, 620, 150, '#2b2545', 9)
     elif kind == 'door': cel(c, rrect(-260, -430, 520, 880, 6), '#f2e6cf', 9, (0, 0)); cel(c, rrect(-220, -390, 440, 840, 6), '#c9423a', 9); [c.drawPath(rrect(-160, y, 320, 300, 10), line('#7f2333', 10)) for y in (-330, 40)]; cel(c, oval(160, 30, 26, 26), '#ffd35a', 7)

@@ -32,7 +32,8 @@ class Film:
         elif k and p['x'] != e['x'] and not p['move']: x = p['x'] + (e['x'] - p['x']) * ease(min(1, u))
         ph = s.ph[i]; bl = (t + ph * 1.3) % 3.4; blink = max(.05, abs(bl - .07) / .07) if bl < .14 else 1; mo = float(s.m[i][min(len(s.m[i]) - 1, int(t * s.tl['fps']))])
         rn = random.Random(int((t + ph) / 1.3) * 31 + int(ph * 7)); lk = (rn.choice((-.5, 0, 0, 0, .6)) + .7 * f1, rn.choice((0, 0, 0, -.5, .4)))
-        return dict(pose0=p['pose'], pose1=e['pose'], pk=q, bed=e.get('bed'), seat=(lambda a, b: a + (b - a) * min(1, max(0, q)))(float(bool(p.get('seat'))), float(bool(e.get('seat')))), emo0=p['emo'], emo1=e['emo'], ek=min(1, max(0, u * 1.5)) if k else 1, face=f0 + (f1 - f0) * min(1, max(0, q)), back=b, t=t, ph=ph, mouth=mo, walk=walk, blink=blink, look=lk, sq=math.exp(-u * 1.6) * math.sin(u * 7) if k and u < 4 else 0, x=x, y=e['y'])
+        turn = .16 * math.sin(t * .8 + ph * 2) + .1 * lk[0]
+        return dict(pose0=p['pose'], pose1=e['pose'], pk=q, bed=e.get('bed'), seat=(lambda a, b: a + (b - a) * min(1, max(0, q)))(float(bool(p.get('seat'))), float(bool(e.get('seat')))), emo0=p['emo'], emo1=e['emo'], ek=min(1, max(0, u * 1.5)) if k else 1, face=max(-.85, min(.85, f0 + (f1 - f0) * min(1, max(0, q)) + turn)), back=b, t=t, ph=ph, mouth=mo, walk=walk, blink=blink, look=lk, sq=math.exp(-u * 1.6) * math.sin(u * 7) if k and u < 4 else 0, x=x, y=e['y'])
 
     def cam(s, sh, S, t):
         """camera centre, zoom, roll at time t"""

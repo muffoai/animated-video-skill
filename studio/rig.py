@@ -87,6 +87,10 @@ def person(c, look, st):
     if pose in ('stand', 'point', 'shrug', 'hips', 'sit') and talk > .02:      # small gestures while speaking
         RH = (RH[0] + 9 * math.sin(t * 6.1 + st['ph']), RH[1] - 16 * abs(math.sin(t * 4.3)) * min(1, talk * 2.4))
     if f < 0: LH, RH = (-RH[0], RH[1]), (-LH[0], LH[1])
+    p_ = st['ph']      # idle life: weight shifts, head drifts, hands never freeze
+    if pose not in ('lie',):
+        lean += 1.5 * math.sin(t * 1.25 + p_ * 2.1) + (1.6 * math.sin(t * 3.7 + p_) if talk > .02 else 0); tilt += 3.2 * math.sin(t * .95 + p_ * 1.4)
+        LH = (LH[0] + 5 * math.sin(t * 1.5 + p_), LH[1] + 6 * math.sin(t * 2.1 + p_)); RH = (RH[0] + 5 * math.sin(t * 1.4 + p_ + 2), RH[1] + 6 * math.sin(t * 2 + p_ + 1))
     mv = st['walk']; w = t * (13 if pose == 'run' else 9)
     c.save(); c.scale(sc, sc)
     if pose == 'lie' or st['pose0'] == 'lie':

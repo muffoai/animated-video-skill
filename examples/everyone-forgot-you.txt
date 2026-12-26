@@ -34,7 +34,7 @@ you: Mom? I am going to be late! {you center y=0 stand confused}
 > So you grab your bag, and you walk down the stairs. {you walk 1500; sfx step}
 
 ## kitchen morning playful
-@ mom left stand happy | dad center phone neutral | mia right stand happy
+@ mom farleft stand happy | dad x=740 phone neutral | mia x=1160 stand happy
 > In the kitchen, your whole family is eating. {cam wide}
 > Four chairs. Three plates. {show number "3"}
 > And nobody looks up. {you enter farright; sfx step}
@@ -527,7 +527,7 @@ mom: Leo! You're late! Leo! Get down here, right now! {sfx boom; fx shake}
 > And you have never heard anything so beautiful. {you crying; fx glow}
 
 ## kitchen morning playful
-@ mom left stand angry | dad center phone neutral | mia right stand annoyed
+@ mom farleft stand angry | dad x=740 phone neutral | mia x=1160 stand annoyed
 mom: Leo, I called you six times! {angry hips}
 > You run into the kitchen, and you hug your mother so hard that she drops the spoon. {you enter left run happy; sfx glass}
 mom: What did you break? {scared}
