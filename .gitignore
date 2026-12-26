@@ -1,0 +1,9 @@
+.venv/
+cache/
+output/
+stories/
+__pycache__/
+*.pyc
+t_*
+.env
+.DS_Store
