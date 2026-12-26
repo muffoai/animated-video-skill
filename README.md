@@ -75,7 +75,7 @@ In `output/<your topic>/`:
 
 ## Good to know
 
-- A 20-minute video takes roughly 20 to 60 minutes to make, depending on your computer. You can use the computer meanwhile.
+- A 20-minute video takes roughly 10 to 60 minutes to make, depending on your computer. You can use the computer meanwhile.
 - Internet is needed for the voices. They come from Microsoft Edge's online read-aloud service through [edge-tts](https://github.com/rany2/edge-tts), an unofficial tool: check Microsoft's terms before you use the voices commercially.
 - Read the script before you publish. YouTube does not pay for mass-produced, repetitive videos, so make each story your own.
 - The characters are original. Do not use this to copy another channel's characters, name or thumbnails.

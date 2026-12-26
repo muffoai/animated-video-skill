@@ -17,5 +17,5 @@ Default length 20 minutes, English. Follow the length or language they name (`en
 3. **Write** `stories/<topic>.txt`, about 212 words per minute (20 minutes: about 4,000 words). Write it in parts of 6 to 8 scenes. Invent everything; copy no channel's characters, scripts or names.
 4. **Check:** `python make.py --story stories/<topic>.txt --check`. Fix every line it lists. Too short: add scenes, never padding.
 5. **Preview:** `python make.py --story stories/<topic>.txt --preview 40`. Look at a few frames of `output/<topic>/preview.mp4`. Fix people standing on top of each other, wrong places and wrong feelings.
-6. **Make it:** `python make.py --story stories/<topic>.txt --minutes 20`. Run it in the background: a 20-minute video takes roughly 20 to 60 minutes, depending on the computer.
+6. **Make it:** `python make.py --story stories/<topic>.txt --minutes 20`. Run it in the background: a 20-minute video takes roughly 10 to 60 minutes, depending on the computer.
 7. **Hand over** `video.mp4`, `thumbnail.jpg`, `titles.txt` and `subtitles.srt` from `output/<topic>/`. Say the real length, and anything you could not check.
