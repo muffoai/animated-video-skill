@@ -4,7 +4,7 @@ import numpy as np
 from . import rig, voice, sound
 
 FPS = 24; SHOT = 1.55            # target shot length in seconds
-HOLD = {'stand': 0, 'sit': 0, 'lie': 0, 'crouch': 0, 'cross': 0, 'hips': 0, 'phone': 0, 'fly': 0, 'walk': 0, 'run': 0, 'slump': 4, 'hold': 4}      # lines a pose lasts (0 = until changed, default 2)
+HOLD = {'stand': 0, 'sit': 0, 'lie': 0, 'crouch': 0, 'cross': 0, 'hips': 0, 'phone': 0, 'fly': 0, 'walk': 0, 'run': 0, 'slump': 4, 'hold': 4, 'swim': 0}      # lines a pose lasts (0 = until changed, default 2)
 FADE = {'shocked': (3, 'neutral'), 'laugh': (2, 'happy'), 'embarrassed': (3, 'neutral'), 'confused': (3, 'neutral'), 'love': (3, 'happy'), 'crying': (4, 'sad'), 'scared': (5, 'neutral'), 'angry': (4, 'annoyed'), 'annoyed': (6, 'neutral')}
 QUICK = ('.', '!', '?', '\u06d4', '\u061f')
 
@@ -18,7 +18,7 @@ def build(st, target=None, cache='cache', log=print):
         with ThreadPoolExecutor(6) as ex: return list(ex.map(lambda a: voice.load(a[0], k) if a[1][1] else np.zeros(0, np.float32), zip(paths, L)))
     wav = pull(1.0)
     def gap(l, nx): return (.10 if l['text'] else 0) + l['pause'] + (.12 if l['text'].endswith('...') or l['text'].endswith('\u2026') else 0) + (.05 if nx and nx['who'] != l['who'] else 0)
-    def hold(l, a): return len(a) / voice.SR if l['text'] else (1.5 if l['show'] else 0)
+    def hold(l, a): return len(a) / voice.SR if l['text'] else (1.5 if l['show'] else .7 if l['props'] or l['acts'] else 0)
     NX = [allL[i + 1][1] if i + 1 < len(allL) else None for i in range(len(allL))]
     speech = sum(hold(l, a) for (_, l), a in zip(allL, wav)); gaps = sum(gap(l, n) for (_, l), n in zip(allL, NX)) + len(st['scenes']) * .45 + 1.2; g = 1.0; tempo = 1.0
     if target:
@@ -32,7 +32,7 @@ def build(st, target=None, cache='cache', log=print):
         def enter(i, a, tt):
             y = a.get('y', 0)
             if a.get('pose') == 'sit' and s['set'] == 'living_room' and 'y' not in a: y = -52
-            c = dict(t=tt, x=a.get('x'), y=y, pose=a.get('pose', 'stand'), emo=a.get('emo', 'neutral'), face=a.get('face'), move=None, to=None, on=True, seat=a.get('pose') == 'sit', lp=0, le=0, bed=bool(a.get('bed'))); return c
+            c = dict(t=tt, x=a.get('x'), y=y, pose=a.get('pose', 'stand'), emo=a.get('emo', 'neutral'), face=a.get('face'), move=None, to=None, on=True, seat=a.get('pose') == 'sit', lp=0, le=0, bed=bool(a.get('bed')), item=a.get('item', '')); return c
         for j, a in enumerate(s['stage']):
             c = enter(a['id'], a, t); c['x'] = c['x'] if c['x'] is not None else slots[j]; cur[a['id']] = c; S['tracks'][a['id']] = [dict(c)]
         def faces(spk=None):
@@ -44,7 +44,10 @@ def build(st, target=None, cache='cache', log=print):
         for a in s['stage']: cur[a['id']]['fixed'] = a.get('face')
         faces()
         for i, c in cur.items(): S['tracks'][i][0]['face'] = c['face']
-        crowd = [dict(t=t, emo='neutral', pose='stand')]
+        crowd = [dict(t=t, emo='neutral', pose='stand')]; things = S['props'] = []; put = {}
+        def place(p, tt):
+            q = dict(put.get(p['name'], dict(x=960, y=0, label='', size=1, front=False)), **p, t=tt); put[p['name']] = {k_: v for k_, v in q.items() if k_ != 't'}; things.append(q)
+        for p in s['props']: place(p, t)
         if si: cues.append((max(0, t - .16), 'whoosh', .32))
         t += .22 * g
         for li, l in enumerate(s['lines']):
@@ -52,14 +55,15 @@ def build(st, target=None, cache='cache', log=print):
             for i, c in cur.items():         # gestures and strong feelings wear off by themselves
                 ac = l['acts'].get(i, {})
                 if c['bed'] or not c['on']: continue
-                h = HOLD.get(c['pose'], 2)
+                h = HOLD.get(c['pose'], 2) if not (c['item'] and c['pose'] in ('up', 'hold', 'reach')) else 0
                 if h and li - c['lp'] >= h and 'pose' not in ac: c['pose'] = 'sit' if c['seat'] else 'stand'; ch.add(i)
                 if c['emo'] in FADE and li - c['le'] >= FADE[c['emo']][0] and 'emo' not in ac: c['emo'] = FADE[c['emo']][1]; c['le'] = li; ch.add(i)
+            for p in l['props']: place(p, t0 if si or li else S['t0'])
             for i, ac in l['acts'].items():
                 if i == 'crowd': crowd.append(dict(t=t0, emo=ac.get('emo', crowd[-1]['emo']), pose=ac.get('pose', crowd[-1]['pose']))); continue
                 if i not in cur: c = cur[i] = enter(i, ac, t0); c['x'] = c['x'] if c['x'] is not None else free(cur, i); c['fixed'] = None; S['tracks'][i] = []
                 c = cur[i]; ch.add(i); c['on'] = True; c['move'] = None
-                for q in ('pose', 'emo', 'y'): c[q] = ac.get(q, c[q])
+                for q in ('pose', 'emo', 'y', 'item'): c[q] = ac.get(q, c[q])
                 if 'pose' in ac: c['lp'] = li; c['seat'] = ac['pose'] == 'sit' or c['seat'] and ac['pose'] not in ('stand', 'crouch', 'walk', 'run', 'lie', 'fly') and 'x' not in ac
                 if 'emo' in ac: c['le'] = li
                 if 'pose' in ac or 'y' in ac or 'x' in ac: c['bed'] = bool(ac.get('bed'))
@@ -68,6 +72,7 @@ def build(st, target=None, cache='cache', log=print):
                 if 'x' in ac: c['x'] = ac['x'] if not (ac.get('move') == 'enter' and min([abs(ac['x'] - q['x']) for z, q in cur.items() if z != i and q['on']] + [999]) < 300) else free(cur, i)
                 if 'face' in ac: c['fixed'] = ac['face']
                 if ac.get('move'):
+                    if ac['move'] == 'enter' and not 0 <= c['x'] <= 1920: c['x'] = free(cur, i)
                     m = ac['move']; side = 1 if c['x'] >= 960 else -1
                     if m == 'enter': c['frm'] = 960 + ac.get('side', side) * 1250; c['to'] = c['x']
                     elif m == 'exit': c['frm'] = c['x']; c['to'] = 960 + (1 if ac.get('to', 960 + side) >= 960 else -1) * 1300

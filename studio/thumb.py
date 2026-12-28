@@ -1,6 +1,6 @@
 """1280x720 thumbnail: one huge face, one huge emotion, two to four huge words."""
 import numpy as np, cv2, skia, math
-from . import rig, sets, story, props
+from . import rig, sets, story, props, items
 from .draw import *
 
 
@@ -8,7 +8,7 @@ def make(st, out):
     """thumb: BIG WORDS | you shocked cover | street night | mom smug point"""
     p = [x.strip() for x in (st['thumb'] or st['title']).split('|')]; words_ = p[0].upper(); W = lambda *a: None
     A = []
-    for q in p[1:2] + p[3:]:
+    for q in p[1:2] + p[3:4]:
         tk = q.split()
         if tk and tk[0].lower() in st['cast']: A.append((tk[0].lower(), story.acts(tk[1:], 0, W)))
     if not A and st['cast']: A = [('you' if 'you' in st['cast'] else next(iter(st['cast'])), {'emo': 'shocked'})]
@@ -17,7 +17,12 @@ def make(st, out):
     s = skia.Surface(a, colorType=skia.kBGRA_8888_ColorType); c = s.getCanvas(); c.drawPaint(fill('#fff', shader=rgrad(860, 330, 760, ('#fff3c4', 120), ('#1c1140', 120))))
     for j, (i, ac) in enumerate(reversed(A[:3])):
         main = j == len(A[:3]) - 1; hy, r = rig.height(st['cast'][i]); z = (2.02 if main else 1.12) * 125 / r; x = 930 if main else (480 if j == len(A[:3]) - 2 else 220); y = 330 if main else 250
-        c.save(); c.translate(x, y); c.scale(z, z); c.translate(0, hy); rig.actor(c, st['cast'][i], dict(pose0='stand', pose1=ac.get('pose', 'stand'), pk=1, emo0='neutral', emo1=ac.get('emo', 'neutral'), ek=1, face=-.45 if main and len(A) > 1 else -.3 if main else .5, back=ac.get('face') == 'back', t=.4, ph=0, mouth=0, walk=False, blink=1, look=(0, 0), sq=0)); c.restore()
+        q = p[5 if main else 6].split() if len(p) > (5 if main else 6) else []        # optional: zoom x y of the big and the second person
+        if q: z, x, y = float(q[0]) * 125 / r, int(q[1]), int(q[2])
+        c.save(); c.translate(x + ac.get('x', 960) - 960, y - ac.get('y', 0)); c.scale(z, z); c.translate(0, hy); rig.actor(c, st['cast'][i], dict(pose0='stand', pose1=ac.get('pose', 'stand'), pk=1, emo0='neutral', emo1=ac.get('emo', 'neutral'), ek=1, face=-.45 if main and len(A) > 1 else -.3 if main else .5, back=ac.get('face') == 'back', t=.4, ph=0, mouth=0, walk=False, blink=1, look=(0, 0), sq=0, item=ac.get('item', ''))); c.restore()
+    if len(p) > 4 and p[4]:
+        for q in p[4].split(';'):      # big object: thing x y size LABEL
+            tk = story.words(q); c.save(); c.translate(int(tk[1]), int(tk[2])); c.scale(float(tk[3]), float(tk[3])); items.draw(c, tk[0], .3, ' '.join(tk[4:])); c.restore()
     L = wrap(words_, 11); size = 150 if len(L) < 3 else 122
     for k, q in enumerate(L):
         y = 700 - (len(L) - 1 - k) * size * .98 - 26; f = font(size); w = f.measureText(q); sz = min(size, size * 700 / w) if w > 700 else size

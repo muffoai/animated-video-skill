@@ -9,7 +9,7 @@ VOICES = {
     'narrator': ('en-US-AndrewNeural', 16, 0), 'boy': ('en-US-BrianNeural', 14, 22), 'girl': ('en-US-EmmaNeural', 12, 18), 'kid': ('en-US-AnaNeural', 8, 0),
     'man': ('en-US-GuyNeural', 12, 0), 'man2': ('en-US-RogerNeural', 12, 0), 'man3': ('en-US-EricNeural', 14, 0), 'deep': ('en-US-ChristopherNeural', 10, -18), 'posh': ('en-GB-OliverNeural', 8, 0), 'irish': ('en-IE-ConnorNeural', 10, 0), 'indian': ('en-IN-PrabhatNeural', 10, 0),
     'woman': ('en-US-AriaNeural', 12, 0), 'woman2': ('en-US-JennyNeural', 12, 0), 'woman3': ('en-US-MichelleNeural', 12, 0), 'british': ('en-GB-HollieNeural', 8, 0), 'indianf': ('en-IN-NeerjaNeural', 10, 0),
-    'granny': ('en-IE-EmilyNeural', -2, -14), 'grandpa': ('en-US-SteffanNeural', 0, -22), 'squeaky': ('en-US-AnaNeural', 22, 38), 'robot': ('en-US-SteffanNeural', 8, -40), 'evil': ('en-US-ChristopherNeural', -4, -34),
+    'granny': ('en-NZ-MollyNeural', -4, -16), 'grandpa': ('en-US-SteffanNeural', 0, -22), 'squeaky': ('en-US-AnaNeural', 22, 38), 'robot': ('en-US-SteffanNeural', 8, -40), 'evil': ('en-US-ChristopherNeural', -4, -34),
 }
 ALT = {'ur': ('ur-PK-AsadNeural', 'ur-PK-UzmaNeural'), 'hi': ('hi-IN-MadhurNeural', 'hi-IN-SwaraNeural')}
 FEMALE = {'girl', 'kid', 'woman', 'woman2', 'woman3', 'british', 'indianf', 'granny', 'squeaky'}
@@ -38,10 +38,10 @@ def run(lines, lang, cache, log=print):
                     if done[0] % 50 == 0: log(f'  voices {done[0]}/{len(todo)}')
                     return
                 except Exception as e:
-                    err = e; await asyncio.sleep(1.5 * (k + 1))
+                    err = e; await asyncio.sleep(3 * 2 ** k)      # the free service asks for a pause now and then
             raise SystemExit(f'Voice failed for "{t[:60]}": {err}\nCheck your internet connection and run the same command again: finished lines are kept.')
     async def main():
-        sem = asyncio.Semaphore(12); await asyncio.gather(*[one(p, s, t, sem) for p, (s, t) in todo.items()])
+        sem = asyncio.Semaphore(8); await asyncio.gather(*[one(p, s, t, sem) for p, (s, t) in todo.items()])
     if todo: asyncio.run(main())
     return out
 

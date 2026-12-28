@@ -1,6 +1,6 @@
 """Reads a story file (see references/story-format.md) into plain data, and checks it."""
 import re, shlex
-from . import rig, sets, props
+from . import rig, sets, props, items
 from .voice import VOICES
 
 TIMES = ('morning', 'day', 'evening', 'night'); MOODS = ('playful', 'calm', 'tense', 'sad', 'epic', 'mystery', 'none'); WEATHER = ('rain', 'snow')
@@ -21,7 +21,7 @@ def parse(txt):
         s = raw.strip()
         if not s or s.startswith('//') or s.startswith('```'): continue
         if s.startswith('##'):
-            mode = 'scene'; tk = s.lstrip('# ').lower().replace(',', ' ').split(); sc = dict(set='void', time='day', mood='playful', weather=None, crowd=0, stage=[], lines=[], n=n)
+            mode = 'scene'; tk = s.lstrip('# ').lower().replace(',', ' ').split(); sc = dict(set='void', time='day', mood='playful', weather=None, crowd=0, props=[], stage=[], lines=[], n=n)
             i = 0
             while i < len(tk):
                 q = tk[i]
@@ -50,6 +50,7 @@ def parse(txt):
             for part in s[1:].split('|'):
                 tk = words(part)
                 if not tk: continue
+                if tk[0].lower() == 'prop': sc['props'] += prop(tk[1:], n, W); continue
                 if tk[0].lower() not in st['cast']: W(n, f'"{tk[0]}" is not in the cast'); continue
                 sc['stage'].append(dict(id=tk[0].lower(), **acts(tk[1:], n, W)))
             continue
@@ -60,7 +61,7 @@ def parse(txt):
             if m and m[1].lower() in st['cast']: who, body = m[1].lower(), m[2].strip()
             elif m and m[1].lower() in ('narrator', 'n'): body = m[2].strip()
             elif m and len(m[1]) < 14 and m[1].islower(): W(n, f'speaker "{m[1]}" is not in the cast'); body = m[2].strip()
-        L = dict(who=who, text=body, acts={}, cam=None, sfx=[], show=None, fx=[], pause=0, n=n)
+        L = dict(who=who, text=body, acts={}, cam=None, sfx=[], show=None, fx=[], props=[], pause=0, n=n)
         for tg in tags:
             for t in tg.split(';'):
                 tk = words(t)
@@ -74,11 +75,12 @@ def parse(txt):
                     else: W(n, f'unknown prop in {{show}}: {tk[1:]} (props: {", ".join(props.SHOW)})')
                 elif h == 'fx':
                     for x in tk[1:]: L['fx'].append(x.lower()) if x.lower() in props.FX else W(n, f'unknown fx "{x}"')
+                elif h == 'prop': L['props'] += prop(tk[1:], n, W)
                 elif h == 'pause': L['pause'] = float(tk[1]) if len(tk) > 1 else .6
-                elif h in st['cast'] or h == 'crowd': L['acts'][h] = acts(tk[1:], n, W)
-                elif who: L['acts'][who] = acts(tk, n, W)
+                elif h in st['cast'] or h == 'crowd': L['acts'][h] = acts(tk[1:], n, W, L['acts'].get(h))
+                elif who: L['acts'][who] = acts(tk, n, W, L['acts'].get(who))
                 else: W(n, f'tag {{{t}}} needs a cast name first')
-        if not (body or L['show'] or L['pause']): continue
+        if not (body or L['show'] or L['pause'] or L['props'] or L['acts']): continue
         sc['lines'].append(L)
     if not st['scenes']: st['warn'].append('no scenes found (a scene starts with "## set time mood")')
     return st
@@ -94,7 +96,7 @@ def look(s, n, W):
         elif l in rig.SIZE: d['age'] = l
         elif l in ('woman', 'girl', 'f'): d['sex'] = 'f'; d.setdefault('age', 'teen' if l == 'girl' else 'adult')
         elif l in ('man', 'boy', 'm'): d['sex'] = 'm'; d.setdefault('age', 'teen' if l == 'boy' else 'adult')
-        elif l in ('dog', 'cat', 'bird'): d['species'] = l
+        elif l in ('dog', 'cat', 'bird', 'octopus', 'fish', 'turtle'): d['species'] = l
         elif l in ('glasses', 'beard', 'backpack'): d[l] = True if l != 'beard' else 'full'
         else: W(n, f'unknown look word "{q}"')
     f = d.get('sex') == 'f'; a = d.get('age', 'adult')
@@ -103,13 +105,30 @@ def look(s, n, W):
     d.setdefault('hair', 'long' if f else 'short'); return d
 
 
-def acts(tk, n, W):
-    d = {}; i = 0
+def prop(tk, n, W):
+    """car 1300 -40 front "LABEL"   or   car gone"""
+    if not tk or tk[0].lower() not in items.ITEMS: W(n, f'unknown prop {tk[:1]} (things: {", ".join(sorted(items.ITEMS))})'); return []
+    d = dict(name=tk[0].lower(), on=True); num = []
+    for q in tk[1:]:
+        l = q.lower()
+        if l in ('gone', 'off'): d['on'] = False
+        elif l == 'front': d['front'] = True
+        elif l in POS: num.append(POS[l])
+        elif len(num) < 2 and re.fullmatch(r'-?\d+', l): num.append(int(l))
+        elif l.startswith('size='): d['size'] = float(l[5:])
+        else: d['label'] = q
+    if num: d['x'] = num[0]
+    if len(num) > 1: d['y'] = num[1]
+    return [d]
+
+
+def acts(tk, n, W, d=None):
+    d = d or {}; i = 0
     while i < len(tk):
         q = tk[i].lower(); q = rig.ALIAS.get(q, q); nx = tk[i + 1].lower() if i + 1 < len(tk) else ''
         if q in ('walk', 'run', 'enter', 'exit'):
             d['move'] = q if d.get('move') not in ('enter', 'exit') else d['move']; d['pose'] = 'run' if q == 'run' or d.get('pose') == 'run' else 'walk'
-            if nx in POS and q == 'enter': d['x'] = POS[nx]; d['side'] = 1 if POS[nx] >= 960 else -1; i += 1
+            if nx in POS and q == 'enter': d.setdefault('x', POS[nx]); d['side'] = 1 if POS[nx] >= 960 else -1; i += 1
             elif nx in POS or nx.lstrip('-').isdigit(): d['to'] = POS.get(nx) if nx in POS else int(nx); i += 1
         elif q == 'bed': d.update(bed=True, pose='lie', emo='sleep', x=560, y=-300)
         elif q in rig.EMO: d['emo'] = q
@@ -117,6 +136,9 @@ def acts(tk, n, W):
         elif q == 'faces' and nx in FACE: d['face'] = FACE[nx]; i += 1
         elif q in ('back', 'front'): d['face'] = FACE[q]
         elif q in POS: d['x'] = POS[q]
+        elif q.startswith('with='):
+            d['item'] = '' if q == 'with=none' else tk[i][5:]
+            if d['item'] and d['item'].split(':')[0].lower() not in items.ITEMS: W(n, f'unknown thing "{d["item"]}" (things: {", ".join(sorted(items.ITEMS))})')
         elif re.fullmatch(r'x=-?\d+', q): d['x'] = int(q[2:])
         elif re.fullmatch(r'y=-?\d+', q): d['y'] = int(q[2:])
         else: W(n, f'unknown acting word "{tk[i]}"')

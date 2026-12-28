@@ -3,6 +3,7 @@
 Local space: feet at (0,0), up is negative y, an adult is about 735 units tall."""
 import skia, math
 from .draw import *
+from . import items
 
 # inner-brow lift, brow height, eye openness, pupil scale, mouth curve, mouth width, extras
 EMO = {
@@ -54,6 +55,7 @@ POSE = {
     'walk':     ((-120, -240), (120, -240), 2, 0, 0),
     'lie':      ((-60, -300), (70, -330), 0, 0, 0),
     'fly':      ((-190, -560), (190, -560), 14, 0, 0),
+    'swim':     ((-60, -600), (110, -640), 34, -14, 0),
 }
 ALIAS = {'arms_crossed': 'cross', 'hands_up': 'up', 'jump': 'cheer', 'lying': 'lie', 'sleeping': 'lie', 'sitting': 'sit', 'kneel': 'crouch', 'hug': 'reach', 'surprised': 'shocked'}
 SKIN = {'light': '#ffd9bd', 'tan': '#eeb588', 'brown': '#b97a4f', 'dark': '#7c4a30', 'pale': '#f6e4dc', 'grey': '#c3c7d6', 'green': '#93cf84', 'blue': '#8fb8f0'}
@@ -91,7 +93,8 @@ def person(c, look, st):
     if pose not in ('lie',):
         lean += 1.5 * math.sin(t * 1.25 + p_ * 2.1) + (1.6 * math.sin(t * 3.7 + p_) if talk > .02 else 0); tilt += 3.2 * math.sin(t * .95 + p_ * 1.4)
         LH = (LH[0] + 5 * math.sin(t * 1.5 + p_), LH[1] + 6 * math.sin(t * 2.1 + p_)); RH = (RH[0] + 5 * math.sin(t * 1.4 + p_ + 2), RH[1] + 6 * math.sin(t * 2 + p_ + 1))
-    mv = st['walk']; w = t * (13 if pose == 'run' else 9)
+    mv = st['walk'] or pose == 'swim'; w = t * (13 if pose == 'run' else 9)
+    if pose == 'swim': LH, RH = (LH[0] + 60 * math.sin(t * 5), LH[1] + 90 * math.sin(t * 5)), (RH[0] - 60 * math.sin(t * 5), RH[1] + 90 * math.cos(t * 5))
     c.save(); c.scale(sc, sc)
     if pose == 'lie' or st['pose0'] == 'lie':
         q = k if pose == 'lie' else 1 - k
@@ -151,6 +154,7 @@ def person(c, look, st):
         arm(*near)
     if pose in ('phone', 'call') and k > .4:
         hd = RH if f >= 0 else LH; c.save(); c.translate(hd[0], hd[1] - 14); c.rotate(-12 if pose == 'phone' else 8); cel(c, rrect(-20, -40, 40, 70, 9), '#2d2b45', 5); c.drawPath(rrect(-13, -32, 26, 50, 4), fill('#8fe6ff')); c.restore()
+    if st.get('item') and pose != 'lie': items.held(c, st['item'], LH, RH, pose, t, f)
     c.restore(); c.restore()
 
 
@@ -211,6 +215,7 @@ def head_shape(hs): return smooth([(0, -121), (74, -110), (118, -56), (122, 14),
 def head_back(c, look, sk, x, y, hs, f, tilt, t, back):
     h, hc = look.get('hair', 'short'), look.get('haircolor', '#2b2238')
     c.save(); c.translate(x, y); c.rotate(tilt); c.scale(hs, hs); sw = 5 * math.sin(t * 2)
+    if look.get('mask'): c.restore(); return
     if h == 'long': cel(c, smooth([(-60, -120), (60, -120), (142, -20), (146, 120), (112 + sw, 224), (0, 196), (-112 + sw, 224), (-146, 120), (-142, -20)]), dark(hc, .12), 6)
     elif h == 'bob': cel(c, smooth([(-60, -120), (60, -120), (144, -10), (138, 104), (70, 120), (-70, 120), (-138, 104), (-144, -10)]), dark(hc, .12), 6)
     elif h == 'ponytail': cel(c, smooth([(-f * 60, -96), (-f * 150 - 20, -90), (-f * 178 + sw - 16, 40), (-f * 150 + sw, 130), (-f * 118, 20)]), hc, 6)
@@ -225,11 +230,16 @@ def head(c, look, sk, x, y, hs, f, tilt, st):
     E0, E1, q = EMO[st['emo0']], EMO[st['emo1']], st['ek']; ex = E1[6]
     c.save(); c.translate(x, y); c.rotate(tilt); c.scale(hs * (1 + st['sq'] * .06), hs * (1 - st['sq'] * .07))
     if 'wobble' in ex: c.translate(2.5 * math.sin(t * 38), 0)
-    H = head_shape(hs); hj = h == 'hijab'
-    if not hj:
+    H = head_shape(hs); hj = h == 'hijab'; mk = look.get('mask')
+    if mk:      # a cardboard box over the head: the feelings are drawn on the box
+        H = rrect(-140, -152, 280, 272, 12); sk = mk if str(mk).startswith('#') else '#d9a566'; h = 'bald'
+    if not hj and not mk:
         for s in (-1, 1):
             if s * f < .55: cel(c, oval(s * 118 - f * 12, 16, 22, 29), sk, 6)
     cel(c, H, sk, 6.5, (15 if f >= 0 else -15, -9), .16, hi=True)
+    if mk:
+        c.drawRect(skia.Rect.MakeLTRB(-137, -132, 137, -106), fill(light(sk, .35), 190)); c.drawLine(-137, -106, 137, -106, line(dark(sk, .3), 4)); c.drawLine(f * 60 - 60 if f else -6, -150, f * 60 - 60 if f else -6, -108, line(dark(sk, .3), 4))
+        if st['back']: c.restore(); return
     if st['back']:
         if h != 'bald': cel(c, H, hc if not hj else hc, 6.5)
         c.restore(); return
@@ -384,13 +394,40 @@ def animal(c, look, st):
     c.restore()
 
 
+SEA = {'octopus': (.95, 300, 120), 'fish': (.8, 190, 110), 'turtle': (.95, 210, 96)}
+
+
+def sea(c, look, st):
+    k = look['species']; base = look.get('color', {'octopus': '#e2607f', 'fish': '#ff9f43', 'turtle': '#6fae5f'}[k]); lt = look.get('color2', '#ffe2c4'); t = st['t'] + st['ph']; f = 1 if st['face'] >= 0 else -1; s = SEA[k][0] * look.get('scale', 1); m = st['mouth']; E = EMO[st['emo1']]
+    c.save(); c.scale(s * f, s); c.rotate(3 * math.sin(t * 1.4))
+    if k == 'octopus':
+        for i in range(8):
+            u = (i - 3.5) / 3.5; w = math.sin(t * 2.6 + i * .9); up = st['pose1'] in ('up', 'cheer', 'wave') and i in (0, 7); X = u * 230 + 26 * w; Y = -330 if up else -20 - 26 * abs(u) + 14 * w
+            limb(c, [(u * 80, -200), (u * 150, -120 if not up else -180), (X * .92, Y - 30), (X + 34 * (1 if u > 0 else -1), Y - 50)], 44 - 6 * abs(u), base, 6)
+        cel(c, smooth([(-118, -210), (-140, -330), (-96, -440), (0, -474), (96, -440), (140, -330), (118, -210), (0, -176)]), base, 7, (20, -10), hi=True); [c.drawPath(oval(x, y, r, r * .8), fill(light(base, .35), 170)) for x, y, r in ((-70, -410, 18), (-30, -440, 11), (84, -396, 13))]; eyes = [(-34, -312), (52, -316)]; er = 34; mx, my = 12, -240
+    elif k == 'fish':
+        q = 24 * math.sin(t * 9); cel(c, smooth([(-120, -190), (-230, -290 + q), (-206, -190 + q * .5), (-230, -90 + q)]), dark(base, .12), 7); cel(c, smooth([(-30, -270), (0, -350), (70, -330), (60, -270)]), dark(base, .12), 7); cel(c, smooth([(-140, -190), (-60, -290), (70, -300), (160, -210), (150, -150), (60, -84), (-60, -92)]), base, 7, (14, -12), hi=True); [c.drawPath(smooth([(x, -280), (x + 16, -190), (x, -100)], False), line(lt, 20)) for x in (-60, 0)]; cel(c, smooth([(-10, -170), (-60, -120 + q * .6), (-20, -110)]), dark(base, .12), 6); eyes = [(84, -224)]; er = 32; mx, my = 134, -160
+    else:
+        q = 26 * math.sin(t * 2.4); [cel(c, smooth([(x, -120), (x - 70, -40 + q * d), (x - 20, -30 + q * d), (x + 50, -110)]), base, 7) for x, d in ((-120, 1), (70, -1))]; limb(c, [(100, -170), (170, -200), (200, -214)], 66, base, 6); cel(c, smooth([(-210, -110), (-150, -230), (0, -286), (140, -220), (180, -110), (0, -76)]), '#a5713f', 8, (16, -14), hi=True); [c.drawPath(poly(*[(x + 34 * math.cos(a), y + 28 * math.sin(a)) for a in [i * math.pi / 3 for i in range(6)]]), line(dark('#a5713f', .35), 6)) for x, y in ((-90, -170), (-10, -200), (70, -168), (-20, -130))]; O_ = oval(232, -226, 78, 66); cel(c, O_, base, 7, hi=True); eyes = [(250, -244)]; er = 24; mx, my = 266, -196
+    if m > .08: c.drawPath(oval(mx, my, 20, 8 + 26 * m), fill('#4a1535')); c.drawPath(oval(mx, my, 20, 8 + 26 * m), line(INK, 5))
+    else: cu = E[4]; c.drawPath(smooth([(mx - 26, my - cu * 9), (mx, my + cu * 9), (mx + 26, my - cu * 9)], False), line(INK, 7))
+    eo = min(1.2, E[2]) * st['blink']
+    for i, (x, y) in enumerate(eyes):
+        if eo < .16 or 'arc' in E[6]: c.drawPath(smooth([(x - er * .8, y + 6), (x, y - 10), (x + er * .8, y + 6)], False), line(INK, 8))
+        else: c.drawPath(oval(x, y, er, er * 1.1 * min(1.1, eo + .1)), fill('#ffffff')); c.drawPath(oval(x, y, er, er * 1.1 * min(1.1, eo + .1)), line(INK, 6)); r = er * .6 * E[3]; c.drawPath(oval(x + 6 + st['look'][0] * 5, y, r, r * min(1, eo)), fill(INK)); c.drawCircle(x + 12, y - 8, r * .3, fill('#ffffff'))
+        z = -1 if i == 0 and len(eyes) > 1 else 1; b = y - er * 1.5 - E[1] * .5; c.drawPath(smooth([(x + z * er * .8, b + E[0] * 8), (x - z * er * .8, b - E[0] * 12)], False), line(dark(base, .55), 9))
+    c.restore()
+
+
 def height(look):
     if look.get('species', 'human') == 'human':
         a = look.get('age', 'adult'); s = SIZE.get(a, 1); hs = {'baby': 1.5, 'kid': 1.22, 'teen': 1.07}.get(a, 1)
         return (587 + (hs - 1) * 128) * s, 125 * hs * s        # head centre above ground, head radius
-    k = look['species']; s = {'dog': .92, 'cat': .74, 'bird': .5}.get(k, .9) * look.get('scale', 1)
+    k = look['species']
+    if k in SEA: s = SEA[k][0] * look.get('scale', 1); return SEA[k][1] * s, SEA[k][2] * s
+    s = {'dog': .92, 'cat': .74, 'bird': .5}.get(k, .9) * look.get('scale', 1)
     return ((318 if k == 'bird' else 420) * s, (90 if k == 'bird' else 125) * s)
 
 
 def actor(c, look, st):
-    (person if look.get('species', 'human') == 'human' else animal)(c, look, st)
+    k = look.get('species', 'human'); (person if k == 'human' else sea if k in SEA else animal)(c, look, st)

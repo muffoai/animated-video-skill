@@ -3,6 +3,7 @@ import skia, math, random
 import numpy as np, cv2
 from .draw import *
 
+
 W, H, S = 1920, 1080, 1.5
 FLOOR = 985          # where feet stand
 R = skia.Rect.MakeLTRB
@@ -314,10 +315,12 @@ def void(c, tm, rn):
 
 
 SETS = {f.__name__: f for f in (bedroom, living_room, kitchen, bathroom, hallway, classroom, school_hall, school_yard, street, shop, cafe, office, police, hospital, park, rooftop, stage, arena, forest, beach, mountain, lab, void)}
-OUT = {'school_yard', 'street', 'park', 'rooftop', 'forest', 'beach', 'mountain'}
+from .sets_more import MORE, WATER
+SETS.update(MORE)
+OUT = {'school_yard', 'street', 'park', 'rooftop', 'forest', 'beach', 'mountain', 'garden', 'fair', 'pier', 'snow', 'bridge', 'deck', 'clouds'} | WATER
 _cache = {}
 # per-channel multipliers (B,G,R) that light the whole frame
-TINT = {'morning': (.86, .97, 1.05), 'day': (1, 1, 1), 'evening': (.80, .86, 1.04), 'night': (1.08, .82, .72), 'indoor': (.92, .83, .84)}
+TINT = {'morning': (.86, .97, 1.05), 'day': (1, 1, 1), 'evening': (.80, .86, 1.04), 'night': (1.08, .82, .72), 'indoor': (.92, .83, .84), 'sea': (1.02, .99, .95)}
 
 
 def paint(name, tm):

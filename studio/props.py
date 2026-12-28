@@ -4,7 +4,7 @@ from .draw import *
 from . import rig
 
 SHOW = ('phone', 'letter', 'sign', 'tv', 'photo', 'clock', 'number', 'card', 'book', 'calendar', 'door', 'key', 'box', 'money', 'trophy', 'heart', 'food', 'ring', 'computer', 'bill')
-FX = ('shake', 'impact', 'speed', 'flash', 'dark', 'confetti', 'sparkle', 'question', 'exclaim', 'glow', 'red')
+FX = ('shake', 'impact', 'speed', 'flash', 'dark', 'confetti', 'sparkle', 'question', 'exclaim', 'glow', 'red', 'freeze', 'lapse')
 BG = [('#2c8f9b', '#8fe6d0'), ('#e9785a', '#ffd98a'), ('#5a4f9f', '#c9a4f0'), ('#c9446b', '#ffb3a8'), ('#3c7fb0', '#bfe9ff')]
 
 
@@ -73,6 +73,9 @@ def overlay(c, fx, t, u, tm):
         for i in range(46): a = rn.random() * math.tau; r = 640 + rn.random() * 260; w = .012 + rn.random() * .02; c.drawPath(poly((960 + r * 1.25 * math.cos(a), 540 + r * .78 * math.sin(a)), (960 + 2200 * math.cos(a - w), 540 + 2200 * math.sin(a - w)), (960 + 2200 * math.cos(a + w), 540 + 2200 * math.sin(a + w))), fill(q, 190))
     if 'dark' in fx: c.drawPaint(fill('#fff', shader=rgrad(960, 520, 1100, ('#0a0620', 0), ('#0a0620', 225))))
     if 'red' in fx: c.drawPaint(fill('#fff', shader=rgrad(960, 540, 1150, ('#ff2a3f', 10), ('#c2122f', 170))))
+    if 'freeze' in fx: c.drawPaint(fill('#fff', shader=rgrad(960, 540, 1200, ('#9fd8ff', 20), ('#3f8fe0', 150)))); rn = random.Random(3); [c.drawCircle(rn.random() * 1920, rn.random() * 1080, 3 + rn.random() * 5, fill('#ffffff', 170)) for _ in range(60)]
+    if 'lapse' in fx:      # days rushing past
+        k = .5 + .5 * math.sin(t * 9); c.drawPaint(fill('#0a0a3a', 120 * k)); c.drawPaint(fill('#ffcf6a', 60 * (1 - k))); rn = random.Random(int(t * 24)); [c.drawRect(skia.Rect.MakeXYWH(-10, rn.random() * 1080, 1950, 3 + rn.random() * 16), fill(rn.choice(('#ffffff', '#ffd98a', '#8fd0ff')), 46)) for _ in range(16)]
     if 'glow' in fx: c.drawPaint(fill('#fff', shader=rgrad(960, 440, 900, ('#fff1b8', 130), ('#ffd98a', 0))))
     if 'flash' in fx and t < .3: c.drawPaint(fill('#ffffff', 255 * (1 - t / .3)))
     if 'confetti' in fx or 'sparkle' in fx:
@@ -85,6 +88,12 @@ def overlay(c, fx, t, u, tm):
 
 def mark(c, x, y, ch, t):
     k = min(1, t / .18); c.save(); c.translate(x, y); c.scale(k * (1 + .06 * math.sin(t * 9)), k * (1 + .06 * math.sin(t * 9))); c.rotate(8); text(c, ch, 0, 0, 170, '#ffcf4a' if ch == '?' else '#ff4d5e', INK, 30); text(c, ch, 0, 0, 170, '#ffcf4a' if ch == '?' else '#ff4d5e'); c.restore()
+
+
+def bubbles(c, t):
+    rn = random.Random(6)
+    for i in range(34): x, y, s = rn.random() * 1920, rn.random() * 1200, rn.random(); yy = (y - t * (60 + 110 * s)) % 1200 - 60; xx = x + 18 * math.sin(t * 2 + i); r = 4 + 13 * s * s; c.drawCircle(xx, yy, r, fill('#ffffff', 50)); c.drawCircle(xx, yy, r, line('#ffffff', 2.5, 170))
+    for i in range(7): x = i * 330 - 160 + 60 * math.sin(t * .5 + i); c.drawPath(poly((x, 0), (x + 70, 0), (x - 150, 1080), (x - 330, 1080)), fill('#ffffff', 9 + 8 * math.sin(t * .9 + i * 2)))
 
 
 def weather(c, kind, t, inside):

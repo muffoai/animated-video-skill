@@ -2,7 +2,7 @@
 import os, math, subprocess, random, time, json, tempfile, shutil
 import numpy as np, cv2, skia
 from concurrent.futures import ProcessPoolExecutor, as_completed
-from . import rig, sets, props
+from . import rig, sets, props, items
 from .draw import *
 from .voice import FF
 
@@ -33,7 +33,7 @@ class Film:
         ph = s.ph[i]; bl = (t + ph * 1.3) % 3.4; blink = max(.05, abs(bl - .07) / .07) if bl < .14 else 1; mo = float(s.m[i][min(len(s.m[i]) - 1, int(t * s.tl['fps']))])
         rn = random.Random(int((t + ph) / 1.3) * 31 + int(ph * 7)); lk = (rn.choice((-.5, 0, 0, 0, .6)) + .7 * f1, rn.choice((0, 0, 0, -.5, .4)))
         turn = .16 * math.sin(t * .8 + ph * 2) + .1 * lk[0]
-        return dict(pose0=p['pose'], pose1=e['pose'], pk=q, bed=e.get('bed'), seat=(lambda a, b: a + (b - a) * min(1, max(0, q)))(float(bool(p.get('seat'))), float(bool(e.get('seat')))), emo0=p['emo'], emo1=e['emo'], ek=min(1, max(0, u * 1.5)) if k else 1, face=max(-.85, min(.85, f0 + (f1 - f0) * min(1, max(0, q)) + turn)), back=b, t=t, ph=ph, mouth=mo, walk=walk, blink=blink, look=lk, sq=math.exp(-u * 1.6) * math.sin(u * 7) if k and u < 4 else 0, x=x, y=e['y'])
+        return dict(pose0=p['pose'], pose1=e['pose'], pk=q, bed=e.get('bed'), seat=(lambda a, b: a + (b - a) * min(1, max(0, q)))(float(bool(p.get('seat'))), float(bool(e.get('seat')))), emo0=p['emo'], emo1=e['emo'], ek=min(1, max(0, u * 1.5)) if k else 1, face=max(-.85, min(.85, f0 + (f1 - f0) * min(1, max(0, q)) + turn)), back=b, t=t, ph=ph, mouth=mo, walk=walk, blink=blink, look=lk, sq=math.exp(-u * 1.6) * math.sin(u * 7) if k and u < 4 else 0, x=x, y=e['y'] - (150 + 26 * math.sin(t * 1.5 + ph) if S['set'] in sets.WATER and e['pose'] != 'lie' else 0) if not e.get('bed') else e['y'], item=e.get('item', ''))
 
     def cam(s, sh, S, t):
         """camera centre, zoom, roll at time t"""
@@ -43,6 +43,7 @@ class Film:
             if not q: continue
             hy, r = rig.height(s.tl['cast'][i]); dr = rig.POSE[q['pose1']][4] * r / 125; f = 1 if q['face'] >= 0 else -1; x, y = q['x'], sets.FLOOR + q['y'] - hy + dr
             if q['pose1'] == 'lie' and s.tl['cast'][i].get('species', 'human') == 'human': x += f * -250 * r / 125 * 1.0; y = sets.FLOOR + q['y'] - 95 * r / 125; 
+            if q['pose1'] == 'swim': x += f * 200 * r / 125; y += 40 * r / 125
             P.append((x, y, r, f))
         k = sh['kind']; rot = 0
         if not P or k == 'wide': z = 1.04; cx, cy = 960, 540
@@ -60,6 +61,17 @@ class Film:
         if m and (hh + m) * 2 > H: rot = 0
         return cx, cy, z, rot
 
+    def things(s, c, S, t, front):
+        """Objects placed with {prop ...}. Placing the same object again slides it to the new spot."""
+        last = {}
+        for e in S.get('props', []):
+            if e['t'] <= t + 1e-6: last[e['name']] = (last.get(e['name'], (None, e))[1], e)
+        for n, (p, e) in last.items():
+            if not e['on'] or bool(e['front']) != front: continue
+            u = ease(min(1, max(0, (t - e['t']) / .5))) if p is not e and p['on'] else 1; x = p['x'] + (e['x'] - p['x']) * u; y = p['y'] + (e['y'] - p['y']) * u
+            if y > -60 and S['set'] not in sets.WATER: c.drawPath(oval(x, sets.FLOOR + 2, 150 * e['size'], 18), fill('#1c1140', 80, blur=9))
+            c.save(); c.translate(x, sets.FLOOR + y); c.scale(e['size'], e['size']); items.draw(c, n, t, e['label']); c.restore()
+
     def frame(s, n, sh):
         t = n / s.tl['fps']; S = s.tl['scenes'][sh['s']]; tm = S['time']; T = t - sh['t0']; u = T / max(.1, sh['t1'] - sh['t0']); a = np.zeros((H, W, 4), np.uint8)
         if sh.get('show'):
@@ -76,19 +88,21 @@ class Film:
                 x = 130 + 1660 * (i + .5) / n_ + 40 * math.sin(i * 9); c.save(); c.translate(x, sets.FLOOR - 118 + 14 * (i % 2)); c.scale(.74, .74); p = i * 1.9; ta = t + p
                 rig.actor(c, CROWD[(i + sh['s']) % len(CROWD)], dict(pose0='stand', pose1=ct['pose'], pk=1, emo0='neutral', emo1=ct['emo'], ek=1, face=.5 if x < 960 else -.5, back=False, t=ta, ph=p, mouth=.5 * abs(math.sin(ta * 9)) if ct['emo'] in ('laugh',) else 0, walk=False, blink=1 if ta % 3 > .12 else .05, look=(0, 0), sq=0)); c.restore()
             c.drawRect(skia.Rect.MakeLTRB(-200, -200, 2200, 1300), fill('#2a2050', 70))
+        s.things(c, S, t, False)
         A = [(i, s.state(S, i, t)) for i in S['tracks']]; A = [q for q in A if q[1]]; spk = [i for i, q in A if q['mouth'] > 0]
         for i, q in sorted(A, key=lambda q: (q[1]['y'], q[0] in spk, q[0] in sh['foc'])):
             lk = s.tl['cast'][i]; r = rig.height(lk)[1] / 125; y = sets.FLOOR + q['y']
-            if q['y'] > -200 and not q['bed']: c.drawPath(oval(q['x'], y + 2, (120 if q['pose1'] != 'lie' else 330) * r, 20 * r), fill('#1c1140', 95, blur=9))
+            if q['y'] > -120 and not q['bed'] and S['set'] not in sets.WATER: c.drawPath(oval(q['x'], y + 2, (120 if q['pose1'] != 'lie' else 330) * r, 20 * r), fill('#1c1140', 95, blur=9))
             c.save(); c.translate(q['x'], y); rig.actor(c, lk, q); c.restore()
             if q['bed']: B = math.sin(t * 1.9) * 5; b = smooth([(500, 590 - B), (640, 548 - B), (800, 552 - B), (915, 590), (945, 700), (940, 852), (478, 852), (484, 720)]); cel(c, b, '#2c8f7b', 6, (10, -14)); [c.drawLine(570 + k * 100, 590, 562 + k * 100, 836, line('#23705f', 5, 160)) for k in range(4)]
             for f, ch in (('question', '?'), ('exclaim', '!')):
                 if f in sh['fx'] and i == (sh['foc'] or [i])[0]: hy, rr = rig.height(lk); props.mark(c, q['x'] + rr * 1.25, y - hy - rr * .9, ch, T)
-        c.restore(); del c, sf
-        a[:, :, :3] = cv2.multiply(a[:, :, :3], sets.vignette(W, H, 'indoor' if tm == 'night' and S['set'] not in sets.OUT else tm), scale=1 / 200)
-        if S['weather'] or sh['fx']:
+        s.things(c, S, t, True); c.restore(); del c, sf
+        a[:, :, :3] = cv2.multiply(a[:, :, :3], sets.vignette(W, H, 'sea' if S['set'] in sets.WATER else 'indoor' if tm == 'night' and S['set'] not in sets.OUT else tm), scale=1 / 200)
+        if S['weather'] or sh['fx'] or S['set'] in sets.WATER:
             sf = skia.Surface(a, colorType=skia.kBGRA_8888_ColorType); c = sf.getCanvas()
             if S['weather']: props.weather(c, S['weather'], t, S['set'] not in sets.OUT)
+            if S['set'] in sets.WATER: props.bubbles(c, t)
             props.overlay(c, sh['fx'], T, u, tm); del c, sf
         return a
 
